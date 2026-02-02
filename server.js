@@ -1,7 +1,7 @@
 const http = require("http");
 const { Server } = require("socket.io");
 
-const FRONTEND_ORIGINS = ["http://http://127.0.0.1:5500/"];
+const FRONTEND_ORIGINS = ["http://127.0.0.1:5500"];
 
 const httpServer = http.createServer();
 
@@ -24,7 +24,7 @@ function getRoomUsers(room) {
 }
 
 io.on("connection", (socket) => {
-  console.log("🔌 connected:", socket.id);
+  console.log("Socket connected:", socket.id);
 
   // Client should emit: join { username, room }
   socket.on("join", ({ username, room }) => {
@@ -56,14 +56,19 @@ io.on("connection", (socket) => {
     emitRoster();
   });
 
+  socket.emit("self", { userId: socket.id });
+
   // Room message
   socket.on("chat:message", (text) => {
     const meta = usersBySocket.get(socket.id);
     if (!meta) return;
     const msg = String(text ?? "").slice(0, 2000);
+    console.log(msg);
     if (!msg) return;
     io.to(meta.room).emit("chat:message", {
+      id: crypto.randomUUID(),
       from: meta.username,
+      userId: socket.id,
       text: msg,
       ts: Date.now(),
     });
@@ -75,7 +80,7 @@ io.on("connection", (socket) => {
     if (!meta) return;
     socket
       .to(meta.room)
-      .emit("typing", { from: meta.username, isTyping: !!isTyping });
+      .emit("typing", { from: meta.username, isTyping: isTyping });
   });
 
   socket.on("dm", ({ to, text }) => {
@@ -143,7 +148,7 @@ io.on("connection", (socket) => {
     socket.to(room).emit("system", `${username} left the room`);
     io.to(room).emit("users", getRoomUsers(room));
     emitRoster();
-    console.log("❌ disconnected:", socket.id);
+    console.log(" disconnected:", socket.id);
   });
 
   function emitRoster() {
@@ -153,5 +158,5 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 3000;
 httpServer.listen(PORT, () => {
-  console.log(`✅ Socket server on http://localhost:${PORT}`);
+  console.log(` Socket server on http://localhost:${PORT}`);
 });
